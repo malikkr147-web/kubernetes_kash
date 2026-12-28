@@ -160,9 +160,73 @@ Schedule a backup
 
 # velero schedule create morning-daily --schedule="0 5 * * *"
 
-#2 - Now trigger a backup using that schedule
+# velero schedule create prod-daily-backup \
+  --schedule="0 4 * * *" \
+  --include-namespaces prod,dev \
+  --exclude-resources events,events.events.k8s.io \
+  --include-cluster-resources=true \
+  --snapshot-volumes=true \
+  --default-volumes-to-fs-backup=false \
+  --storage-location default \
+  --ttl 720h0m0s \
+  --labels environment=prod,backup-type=daily \
+  -o yaml > velero-schedule.yaml
 
-# velero backup create --from-schedule morning-schedule
+
+• --schedule. Accepts standard 5-field UTC cron expressions (e.g., "0 4 * * *" for 4:00 AM UTC) 
+    or shorthand intervals like "@daily", "@hourly", or "@every 6h".
+
+• --include-namespaces / --exclude-namespaces. 
+    Comma-separated list of target namespaces. Omit both to back up all namespaces.
+
+• --selector. Optional label filter (e.g., --selector app=postgres) if you only want to 
+    back up specific workloads within the selected namespaces.
+
+• --include-cluster-resources. Set to true to ensure cluster-wide objects 
+    (like ClusterRoles, CustomResourceDefinitions, and PersistentVolumes) are backed 
+    up alongside namespaced resources.
+
+• --snapshot-volumes. Enables cloud provider CSI/volume snapshots. 
+    (Note: If you use Kopia/Restic file-system backups for volumes like 
+    NFS, set --default-volumes-to-fs-backup=true instead).
+
+• --ttl. Sets the retention period before backups are automatically 
+    deleted (default is 720h0m0s / 30 days)
+
+
+velero schedule get
+velero backup-location get
+velero schedule describe prod-daily-backup
+velero backup create --from-schedule prod-daily-backup  #trigger immediate, without waiting
+velero schedule delete prod-daily-backup
+
+
+#### vim schedule-velero-backup.yaml
+
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: prod-daily-backup
+  namespace: velero
+spec:
+  schedule: "0 4 * * *"
+  template:
+    includedNamespaces:
+      - prod
+      - dev
+    excludedNamespaces:
+      - kube-system
+      - velero
+    includeClusterResources: true
+    snapshotVolumes: true
+    storageLocation: default
+    volumeSnapshotLocations:
+      - default
+    ttl: 168h0m0s
+
+
+### file end here
+
 
 #### GET BACKUP LIST ####
 velero get backups
@@ -177,6 +241,8 @@ will delete the backup custom resource only and will not delete any associated d
 # velero backup delete <backupName> 
 
 will delete the backup resource including all data in object/block storage
+
+
 
 ############### DELETE VELERO ####################
 kubectl delete namespace/velero clusterrolebinding/velero
